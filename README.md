@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Normal%20app%20icon.png" width="128" height="128" alt="Apple Music TV"/>
+  <img src="assets/icon.png" width="160" height="160" alt="Apple Music TV Icon" />
 </p>
 
 <h1 align="center">Apple Music TV</h1>
@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/platform-Fire%20TV%20%7C%20Android%20TV%20%7C%20Google%20TV-blue" alt="Platform"/>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License"/></a>
+  <img src="https://img.shields.io/badge/Android%20TV%20%7C%20Fire%20TV-black?logo=android" alt="Android TV | Fire TV" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-green" alt="GPL-3.0 License" /></a>
 </p>
 
 ---
@@ -27,7 +27,7 @@
 
 Requires Android SDK / JDK 17 and `adb`:
 
-```bash
+```zsh
 git clone https://github.com/passs0/Apple-Music-TV.git
 cd Apple-Music-TV/android
 ./gradlew assembleRelease
