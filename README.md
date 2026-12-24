@@ -28,7 +28,7 @@
 Requires Android SDK / JDK 17 and `adb`:
 
 ```zsh
-git clone https://github.com/passs0/Apple-Music-TV.git
+git clone https://github.com/passs0/apple-music-tv.git
 cd Apple-Music-TV/android
 ./gradlew assembleRelease
 adb connect <TV_IP>
