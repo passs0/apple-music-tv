@@ -1,113 +1,144 @@
 # Roadmap
 
-Rough direction, not a promise. Roughly ordered by impact.
+A living list of planned work, ideas, and known limits for Apple Music TV. Pulled together
+from the project notes. Status key:
 
-## Planned / exploring
+- `[ ]` planned / not started
+- `[~]` partially done or needs verification
+- `[research]` needs a probe or capture before it can be built
+- `[closed]` decided against or a hard limit (kept for history)
 
-- **UI overhaul (v2)** — a full presentation-layer rebuild to match Apple's own Apple Music app (Home / New / Videos / Radio / Library). This is the headline effort — see **[UI Overhaul](#ui-overhaul--match-the-real-apple-music-app)** below for the design analysis and the phased build/transition plan.
-- **True no-PC mode** — port the remaining proxy routes to on-device Kotlin so browse/library/search/lyrics/artwork work with zero computer (playback already does). The hard parts (bearer scrape, webPlayback, Widevine) are done; what's left is data-route + JSON mapping.
-- **Queue editing** — reorder and remove from Up Next with the D-pad (list-mutation only, no decoder juggling).
-- **Lyrics translation** — Apple-style translated line under each original; probe Apple's endpoint first, else on-device ML Kit translation.
-- **Autoplay / infinite mix** — station-style continuation when the queue ends.
-- **Automatic MUT capture (sign-in, no copy-paste)** — kill the manual "copy the token from
-  devtools" step. Two routes, in order of realism:
-  - **Phone companion sign-in (preferred).** The existing `:8080` phone page gains a "Sign in to
-    Apple Music" button that opens `music.apple.com` in the phone's own browser/WebView. Once the
-    user logs in there (2FA is native and painless on a phone, unlike a TV remote), the session's
-    **`media-user-token`** lives in the site's cookies / `localStorage` — read it and POST it to the
-    TV automatically. Same endpoint the manual paste already hits; we're just filling the box for them.
-    The current QR/8080 pairing is the skeleton — this replaces the paste with an extract.
-  - **On-TV WebView sign-in.** An in-app `WebView` pointed at `music.apple.com`; after auth, pull the
-    same `media-user-token`. Cleanest UX (never leave the couch) but riskier: typing an Apple ID +
-    2FA on a D-pad is rough, and Apple may block embedded/WebView logins or throw a captcha.
-  - **Feasibility / caveats.** There is no official token API — both routes read the token the web
-    player itself stores after a real login, so this is scraping our own authenticated session, not
-    Apple's servers. Watch for: 2FA, captchas, and login-flow HTML changes (same fragility as the
-    bearer scrape). Bearer + storefront detection already exist server-side, so only the MUT hand-off
-    is new. Start with the phone route; treat the on-TV WebView as a stretch.
-  - **How the extract actually has to work (the constraint).** You can't read the token out of a
-    normal external browser tab — the session lives in *its* origin, not ours. So either: (a) the user
-    authenticates **inside an embedded WebView / iframe we control** (phone companion or on-TV), where
-    after login we can read `media-user-token` from that WebView's cookies/`localStorage`; or (b) the
-    **server sits in the auth handshake** (proxying `music.apple.com`) and intercepts the response where
-    Apple returns the session tokens. Both mean *we host the login surface* — a plain "open Apple in
-    your browser" link can't hand the token back. This is the real design decision to make next time.
+---
 
-## UI Overhaul — match the real Apple Music app
+## Input & control
 
-The target is Apple's own Apple Music app (the Home / New / Videos / Radio / Library / Now Playing
-layout). This is a **presentation-layer rebuild only** — the data layer, view models, proxy routes
-and standalone path stay exactly as they are; every screen is already fed by a view model, so we are
-swapping how things *look*, not how they load. Ship it screen-by-screen behind a flag so old and new
-coexist and each step is revertible.
+- `[ ]` **Intent-based control** (borrowed from AMTV `megarohas/apple-music-android-tv`). Accept simple
+  Android intents so voice remotes, Tasker, and scripts can drive playback without the UI:
+  `am start -n com.applemusicktv/.MainActivity --es play <ra.…|pl.…|album-id>` and
+  `--es cmd next|prev|pause|play|toggle|favorite|unfavorite`. IDs are the ones in Apple Music links.
+  Dead simple, enables Google Assistant / automation integration. Wire into `MainActivity`
+  `onNewIntent` → the existing `playerVm` / `playStation` / rating calls.
+- `[~]` **Touch audit** — tap + long-press sweep is in; D-pad-shaped bits (focus-select, lyric scrub,
+  long-press menus) need a touch device to verify. Dead-tap leaves no logcat.
+- `[ ]` **Controller rumble to bass** — `RumbleController` exists; verify motor detection on real pads,
+  tune amplitude follow.
+- `[ ]` **MV player queue D-pad movement** — the music-video player queue isn't navigable by remote yet.
 
-### What actually makes Apple's UI look like Apple's
+## Now Playing & lyrics
 
-Studied from the live app. The look is not one thing — it's ~8 systems used consistently:
+- `[ ]` **Fullscreen ambient motion backdrop** — render the album's motion loop (`/api/motion/:songId`,
+  already fetched for `MotionCover`) fullscreen behind the lyrics/queue, under the colour wash, muted +
+  looping, only when motion art exists. One decoder; gate behind Low Power off. Must be an opt-in
+  Settings toggle (a raw version was disliked as the default — see `docs/apple-apk-findings.md` §2).
+- `[~]` **Sing focus / highlight** — the Sing pill D-pad focus chain is built but unverified (compose
+  whenever `singEnabled`, `focusEligible` gates `canFocus`). Verify via `NowPlayingFocus` logcat.
+- `[ ]` **Held/slow-word one-frame blank** at a fast line flip — a lit held word vanishes ~1 frame then
+  returns. Word-level cousin of the fixed line-level flash. Device loop needed; don't blind-patch.
+- `[ ]` **Seek-bar horizontal margin cutoff** during the chrome fade — needs a user screencap to locate.
+- `[ ]` **Japanese sung-line swell pushes the line below** (romanized + plain) — layout-time vs
+  runtime-swell; needs live iteration.
+- `[ ]` **Timestamp shows 0:01 at song start** (should be 0:00); scrub should glide, not snap.
+- `[ ]` **Early Scroll** (from spicy-lyrics-mobile) — begin scrolling to the next line slightly before it
+  goes active; directly targets the "abrupt line move" feel.
+- `[ ]` **Translation / romanization display modes** — below vs replace the lead line (port from
+  spicy-lyrics-mobile's `translation/` package into the V2 Canvas renderer). Own build + device loop.
+- `[ ]` **TTML / "Lyrics Manager" picker** — when a song has lyrics from more than one source
+  (Spicy / Apple / lrclib / AMLL TTML DB), let the user pick which to use; remember per song.
+- `[research]` **Extra lyric sources** — AMLL TTML DB as a word-synced source; Genius human
+  romanizations/translations.
+- `[ ]` **Improve queue ↔ lyrics switching** — today it's a Menu-button toggle, which feels clunky.
+  Explore a segmented control, a peek/drawer, D-pad tabs, or swipe. UX decision — propose 2–3 options
+  before building.
+- `[ ]` **Lyrics extras** (from spicy-lyrics-mobile) — release year beside the artist on Now Playing;
+  show the big cover when a song has no lyrics (instead of a bare "No Lyrics Found"); a resync button;
+  a Like / Add-to-Library action in the transport; Minimal Lyrics mode (hide sung lines).
+- `[~]` **Lyrics translation without the proxy** — move the keyless Google call into the app, or ML Kit
+  Translate for true offline. Proxy version kept for now.
+- `[research]` **Apple's native lyric translations** — Apple returns translations inline (`secondary`
+  spans); upgrade `/api/lyrics/:id` to request/parse them, Google as fallback. Exact param needs a probe.
 
-1. **Materials & depth.** Translucent, blurred surfaces (nav pill, cards, bio/metadata boxes) layered
-   over a soft, content-derived **ambient background wash** (a muted gradient pulled from the current
-   artwork/section, not flat black). Everything reads as glass floating over that wash.
-2. **One card system, used everywhere.** Rounded ~14 corners, the card's **own** aspect ratio (never
-   letterboxed), an UPPERCASE micro-label *above* the art, title + grey subtitle *below or inside*.
-   Focus = scale up ~1.06 + brighten + white title; unfocused sits dimmer. Every shelf is the same card.
-3. **Typography ramp.** SF-style. Tiny UPPERCASE tracking-wide labels ("UPDATED PLAYLIST"), bold
-   titles, medium-grey subtitles, generous line-height. Three or four sizes, reused — not ad-hoc.
-4. **Richer top nav.** Home · New · Videos · Radio · Library · Now Playing, plus a search glyph and a
-   **Settings** (gear) glyph, in a translucent pill. (We currently have Listen Now / Browse / Library /
-   Search / Now Playing.)
-5. **Shelf grammar.** Horizontal shelves with a title and "see all"; cards carry a subtitle underneath.
-   Songs render as a **3-column grid of rows** (art + title + artist), not a single list. Big
-   **hero spotlights** (two wide cards side by side) lead a page.
-6. **Detail layouts.** Album/playlist = **two-pane** (large art left; title, editorial quote + MORE,
-   Play/Shuffle/+/···, numbered tracklist right). Artist = **full-bleed hero** image with Play + name
-   overlaid, a "Top Songs" grid over it, a translucent **bio box** with FROM / BORN / GENRE metadata,
-   and a **Similar Artists** row of circular avatars.
-7. **Video.** A preview **overlay card** (thumbnail + title + artist + duration + HD + "From Beginning")
-   over a paused still, then a full player with title/artist bottom-left, scrubber, Info, ···, list.
-8. **Motion.** Shared-element transitions into detail, gentle parallax on hero art, a spring on focus.
+## Audio & playback
 
-### Phase 0 — design-system foundation (no visible change yet)
+- `[research]` **Dolby Atmos / spatial passthrough** — flagged valuable on Fire TV (pass E-AC-3 JOC to a
+  capable AVR/soundbar). Blocked on: Atmos is a non-Widevine flavour (FairPlay) we'd have to
+  decrypt+remux without transcoding, and no Atmos gear to verify against yet. Park, don't delete.
+- `[research]` **Lossless (ALAC)** — same wall: the enhancedHls ALAC/Atmos renditions are FairPlay-only
+  (`skd://`, no Widevine session key). A real path needs the native FairPlay stack
+  (`docs/fairplay-native-lossless-feasibility.md`) or proof Apple issues a Widevine license for them.
+  Honest per-track codec menu today = AAC only.
+- `[ ]` **AutoMix options** (Orpheon-style) — Settings → Playback → AutoMix: intensity (±4/8/12%
+  stretch), tempo-lock on/off, transition length. The 5 transition shapes (thin/dark/overlap/handover/
+  plain) are a bigger band-kill engine for later.
+- `[ ]` **AutoMix on skip** — `next()`/`prev()` hard-cut today; make a skip start a beat-matched
+  transition (a 2nd skip mid-transition = immediate cut). Needs the crossfade/fade engine callable from
+  `next()`, not just the end-of-song window.
+- `[~]` **Sound Check / loudness normalization** — not applied on either path; quiet masters stay quiet.
+  Unverified lead: `webPlayback` may carry a per-asset gain.
+- `[research]` **Mine `chris-elric/Airplay-Speaker`** — an Android/Android-TV Apple Music fork with
+  synced lyrics, **Musixmatch** translations, and animated artwork. Check whether its translation
+  (Musixmatch) or decrypt approach does anything ours doesn't. (Lossless is still FairPlay-only.)
 
-Build the kit first so every screen swap is cheap and consistent:
+## Library & social (from the Apple APK)
 
-- **Tokens** — a single `Tokens`/`AmTheme` object: color roles (surface, surfaceGlass, textPrimary,
-  textSecondary, labelUppercase, accent `#FA233B`), radii, spacing scale, elevation, and the type ramp.
-- **Ambient background** — reuse `rememberArtworkPalette` to drive a low-cost gradient wash behind the
-  whole shell (one draw, no blur on Fire TV).
-- **Core components** — `AmCard`, `Shelf`, `SectionHeader`, `SongGridRow` (3-col), `HeroSpotlight`,
-  `TwoPaneDetail`, `ArtistHero`, `MetadataBox`, `CircleAvatar`, `PillNav`, `GlassSurface`
-  (translucent scrim; real blur only where `Build.VERSION >= 31`, tinted scrim fallback otherwise).
+- `[ ]` **Love / Dislike a song** — `PUT /v1/me/ratings/songs/{id}` body `{"value": 1 | -1}`. A ··· menu
+  action + small server route + standalone mirror. High value (dislike tunes recs). Pairs with the
+  intent `favorite`/`unfavorite` commands above.
+- `[ ]` **Recently Played (tracks) shelf** — `GET /v1/me/recent/played/tracks` (+ `/recent/radio-stations`).
+- `[ ]` **Heavy Rotation shelf** — `GET /v1/me/history/heavy-rotation`.
+- `[ ]` **Richer recommendations** — `/v1/me/recommendations/modules` + `/suggested`.
+- `[ ]` **Profiles (multi-MUT)** — named profiles with avatars, swap active MUT on device + proxy, reload
+  home/library. `ProfilePreferences` holding `{name, mut, storefront}`.
 
-### Phase 1 → 6 — the transition (screen by screen, behind a `Dev → New UI` flag)
+## Reporting / scrobble
 
-1. **Foundation** — land tokens + component library; no screen wired to them yet.
-2. **Cards & shelves** — repoint Home + Browse to `AmCard`/`Shelf`; add the 3-col song grid; unify the
-   focus state. Highest visual payoff, lowest risk.
-3. **Navigation** — rename + expand the top nav: **Listen Now → Home, Browse → New**, add **Videos**
-   and **Radio** tabs (wire to the existing music-video grouping + station/radio endpoints), keep
-   Library / Now Playing, add the search + settings glyphs. Update back-behaviour + exit-dialog strings
-   that currently say "Listen Now".
-4. **Detail screens** — two-pane album/playlist; artist full-bleed hero + top-songs grid + bio box +
-   similar-artist circles.
-5. **Now Playing + Video** — align player chrome to Apple's; add the video preview overlay card and the
-   full-player controls.
-6. **Motion** — shared-element/parallax/focus-spring; ambient wash everywhere.
+- `[research]` **Play reporting to Apple history** — the web-player JSPLAY path is built
+  (`server/src/routes/report.ts`), device-verify against `/v1/me/recent/played/tracks`. The *native*
+  `MZTiltActivity` signed path needs a mitm capture of the official app before it can be replicated.
 
-### Guardrails (don't regress Fire TV perf — hard-won)
+## Discovery & browse
 
-- **No `Modifier.blur`** below API 31 (no-op / slow on Fire TV) — use tinted translucent scrims.
-- Keep the draw-call budget low, RGB_565 bitmaps, the shared Coil loader, no multi-pass composites
-  (same lessons as `DynamicBackground` and the motion-card debounce).
-- Presentation-only: do **not** touch data sources, view models, or the standalone path.
-- One screen per PR so every step is reviewable and revertible; the flag lets both UIs ship at once.
+- `[ ]` **Album hero via editorialArtwork** — request `extend=editorialArtwork` for albums and theme the
+  AlbumDetail hero like the artist hero already does (`heroUrl` / gradient / bg colour).
+- `[ ]` **Soft margins** — content fades under the top bar.
+- `[ ]` **Radio / Videos card-size + accent fine-tuning** vs Home/New shelves.
 
-## Known issues
+## Artist / album pages
 
-- **Uneven vertical focus** in Listen Now / Browse — focus movement scrolls the list and lands rows slightly off-centre; the LazyColumn shouldn't re-anchor on focus.
-- **Radio shows** (non-live episodes) are hidden until playback is wired; live Apple Music Radio works.
-- **Volume leveling** is experimental and off by default.
+- `[ ]` **Collapsing artist hero** — keep the photo as a fading backdrop behind Top Songs (Apple style),
+  driven by scroll offset, instead of a block that scrolls away. Plus fix the **focus-up trap** (can't
+  return UP once focus drops into lower shelves) with a focus restorer / sticky control row. Verify on
+  device — TV focus can't be checked blind.
+- `[x]` ~~Album "Music Videos" shelf~~ — done (`/api/albums/:id/music-videos`).
 
-## Done recently
+## Platform / infra
 
-See [RELEASE_NOTES.md](RELEASE_NOTES.md) and [HANDOFF.md](HANDOFF.md).
+- `[~]` **i18n string migration** — infra is in (`res/values/strings.xml`, `values-nl/`,
+  `docs/CONTRIBUTING-i18n.md`); migrating the rest of the hardcoded strings is mechanical follow-up.
+- `[ ]` **True no-PC mode** — standalone covers playback; browse/library/search/lyrics/artwork still need
+  the proxy. Finishing means porting `server/src/routes/` (9 route files of amp-api calls + mapping) to
+  Kotlin; the hard parts (bearer scrape, webPlayback, Widevine) are already in `AppleDirectClient`.
+- `[ ]` **ANR root-cause** — a Now-Playing-entry-during-motion-load ANR was seen once; investigate
+  main-thread blockers (CPU blur in composition, decoder prepare, safety-net load churn).
+- `[ ]` **Now Playing render perf** — median frame time is poor on this MTK box (lyrics Canvas + Lava
+  Lamp + DynamicBackground together). Profile which layer dominates before changing anything.
+
+## Distribution
+
+- `[ ]` **IzzyOnDroid** — F-Droid-compatible repo that pulls APKs from GitHub releases (auto-updates for
+  F-Droid users). Best external channel for a sideloaded TV app.
+- `[ ]` Share on r/AndroidTV, r/fireTV, XDA (Fire TV / Android TV), Show HN; get onto an
+  awesome-android-tv list.
+
+## Known hardware limits (closed)
+
+- `[closed]` **Music-video picture bleed** on this MTK Fire TV — a latched secure/HDCP compositor buffer
+  survives the decoder. Everything app-controllable was tried and failed (`setSecure(false)`, lockCanvas,
+  TextureView, L3, track-disable, full codec release). The proxy MV path (`/api/stream/mv/:id`, plain
+  non-secure decoder) sidesteps it. Don't re-attempt surface/track/DRM tricks. See memory
+  `video-surface-bleed`.
+- `[closed]` **MV ~1s reload** when returning to Now Playing — track-disable frees the secure decoder so
+  BT audio doesn't stutter; the reacquire costs ~1s. Keeping it warm off-screen stutters Bluetooth, so
+  this stays. The proxy MV path largely removes the need.
+- `[closed]` **Standalone chop on some encodes** — fMP4 segment gaps the proxy repairs with
+  `aresample=async=1`; nothing on-device does that. Standalone stays default-off; a 3-rebuffer fallback
+  moves the song to the proxy.
