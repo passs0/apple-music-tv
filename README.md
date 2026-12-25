@@ -5,7 +5,7 @@
 <h1 align="center">Apple Music TV</h1>
 
 <p align="center">
-  Native Apple Music client for Fire TV, Android TV, and Google TV with SF Pro typography, persistent background playback, and compact TV caching.
+  Native Apple Music client for Fire TV, Android TV, and Google TV with on-device playback, synced lyrics, SF Pro typography, and background audio.
 </p>
 
 <p align="center">
@@ -13,51 +13,44 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-green" alt="GPL-3.0 License" /></a>
 </p>
 
-> Bring your own Apple Music subscription. Streams are decrypted locally for personal playback only. Not affiliated with Apple. No analytics, no tracking, no backend of our own — see **[Privacy](PRIVACY.md)** for every service the app talks to and why.
+> Bring your own Apple Music subscription. Streams are decrypted locally for personal playback only. Not affiliated with Apple. No analytics or tracking — see [Privacy](PRIVACY.md) for every service the app contacts and why.
 
 ---
 
 ## What it does
 
-- **Listen Now, Browse, Library, Search** — Apple's real editorial shelves, laid out for a remote.
-- **Now Playing** with a live, beat-reactive album-colour background, **motion album art**, and **word-by-word synced lyrics** — plus **translation** and **pronunciation** (romaji / pinyin, downloadable kanji pack) in your language.
-- **Apple Music Sing** — attenuate the lead vocal so you can sing along, with an adjustable amount (and an optional "only while a line is sung" mode).
-- **AutoMix** — beat-matched, tempo-locked crossfades between tracks, like a DJ set.
-- **Radio tab** — Apple Music radio shelves plus a keyless internet-radio directory, with **Shazam** song ID for whatever's playing.
-- **Artist pages, playlists, albums, music videos, and uploaded/iTunes-Match songs** — full catalog navigation and playback.
-- **Guest queue** — friends scan a QR with their phone to add or reorder songs, with TV-side permission levels.
-- **Game controller support** — map tabs, transport, and menu to a gamepad, with optional **rumble to the bass**. Also works on **phones / tablets** (touch).
-- **Runs standalone on the TV** — pure-Kotlin Widevine/CENC pipeline decrypts streams on-device (optional PC proxy server also supported with mDNS rediscovery).
-- **SF Pro typography (fork):** Bundles SF Pro Text and SF Pro Display Bold across the Compose TV theme instead of the default system font.
-- **Background audio (fork):** Keeps music playing when leaving the app rather than pausing in `onStop()` (unless Low Power quit-on-exit is enabled).
-- **Tuned for TV memory (fork):** Reduces Coil image caches to 24 MB in memory and 64 MB on disk, and adds R8/ProGuard minification and resource shrinking for release APKs.
+- **Home, New, Videos, Radio, Library, Search, and Now Playing:** Full Apple Music navigation, editorial shelves, music videos, and uploaded or matched songs laid out for a TV remote, with touch support on phones and tablets.
+- **Now Playing and synced lyrics:** Beat-reactive album-color backgrounds, motion album art, and word-by-word synced lyrics with optional translation and pronunciation (romaji and pinyin, plus a downloadable Japanese dictionary).
+- **Apple Music Sing and AutoMix:** Adjustable lead-vocal attenuation for singing along, and beat-matched, tempo-locked crossfades between tracks.
+- **Radio and Shazam song ID:** Apple Music radio shelves plus a keyless internet-radio directory with built-in song identification.
+- **Guest queue and game controllers:** Friends can scan a QR code to add or reorder songs with TV-side permission controls, and you can map tabs, playback, and bass-reactive rumble to a gamepad.
+- **Standalone TV playback:** Decrypts and plays streams directly on-device, with optional PC proxy server support and automatic local network discovery.
+- **SF Pro typography (fork):** Uses SF Pro across the TV interface instead of the default system font.
+- **Background audio (fork):** Keeps music playing when leaving the app (unless Low Power quit-on-exit is enabled).
+- **Tuned for TV memory (fork):** Caps artwork caches to 24 MB in memory and 64 MB on disk, and shrinks release builds for smaller APKs.
 
 ## Install
 
-Requires Android SDK / JDK 17 and `adb`:
+Requires Android SDK (compileSdk 35), JDK 17, and `adb`:
 
 ```zsh
 git clone https://github.com/passs0/apple-music-tv.git
-cd Apple-Music-TV/android
+cd apple-music-tv/android
 ./gradlew assembleRelease
 adb connect <TV_IP>
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-Open `http://<TV_IP>:8080` on your phone or browser (or scan the on-screen QR code) to enter your `Music-User-Token` (see [docs/TECHNICAL.md](docs/TECHNICAL.md#getting-your-music-user-token)).
+On first launch, open `http://<TV_IP>:8080` on your phone or browser (or scan the on-screen QR code) to either paste your `Music-User-Token` or type your Apple ID on your phone to relay sign-in into the TV's in-app login (you can also sign in directly on the TV, or see [docs/TECHNICAL.md](docs/TECHNICAL.md#getting-your-music-user-token)).
 
-## Development
-
-Built with Jetpack Compose for TV, Media3 (ExoPlayer), Hilt, Retrofit/Moshi and Coil. Architecture, the on-device Widevine/CENC pipeline, the auth flow, CI, and build notes live in **[docs/TECHNICAL.md](docs/TECHNICAL.md)**.
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) to build it, [PRIVACY.md](PRIVACY.md) for exactly which services the app calls and why, [SECURITY.md](SECURITY.md) for token handling, and [ROADMAP.md](ROADMAP.md) for what's planned.
+For architecture details, contributing guidelines, security notes, and planned work, see [docs/TECHNICAL.md](docs/TECHNICAL.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [ROADMAP.md](ROADMAP.md).
 
 ## Credits
 
-- Forked from [JObersi10/apple-music-tv](https://github.com/JObersi10/apple-music-tv).
+- Upstream project: [JObersi10/apple-music-tv](https://github.com/JObersi10/apple-music-tv).
 - Decryption workflow adapted from [gamdl](https://github.com/glomatico/gamdl) (MIT) and [pywidevine](https://github.com/devine-dl/pywidevine) (GPL-3.0).
-- **Lyrics** are provided by [Spicy Lyrics](https://spicylyrics.org) via its API; the **"Lyrics Renderer v2"** Canvas renderer is adapted from [spicy-player](https://github.com/TheX24/spicy-player) (AGPL-3.0). Full attribution is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- Built with [Google Antigravity](https://antigravity.google) — SF Pro theme integration, background playback, cache tuning, and release build configuration, steered and tested by hand.
+- Lyrics provided by [Spicy Lyrics](https://spicylyrics.org), with the Lyrics Renderer v2 engine adapted from [spicy-player](https://github.com/TheX24/spicy-player) (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+- Built with [Google Antigravity](https://antigravity.google) — SF Pro typography, persistent background audio, TV memory tuning, and release build configuration on top of upstream apple-music-tv, steered and tested by hand.
 
 ## License
 
